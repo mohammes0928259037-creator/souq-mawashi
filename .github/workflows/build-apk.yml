@@ -1,11 +1,15 @@
-# يبني ملف APK تلقائياً على خوادم GitHub عند كل رفع للكود.
-# بعد انتهاء البناء: افتح تبويب Actions > آخر تشغيل > قسم Artifacts لتنزيل الملف.
+# يبني ملف APK تلقائياً على خوادم GitHub عند كل رفع للكود،
+# وينشره كإصدار (Release) برابط تنزيل مباشر ثابت:
+# https://github.com/<المستخدم>/souq-mawashi/releases/latest/download/souq-mawashi.apk
 name: Build APK
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -31,11 +35,27 @@ jobs:
         run: flutter test
 
       - name: بناء APK
-        run: flutter build apk --release
+        run: flutter build apk --release --build-number=${{ github.run_number }}
+
+      - name: تسمية الملف
+        run: cp build/app/outputs/flutter-apk/app-release.apk souq-mawashi.apk
 
       - name: رفع ملف APK
         uses: actions/upload-artifact@v4
         with:
           name: souq-mawashi-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: souq-mawashi.apk
           retention-days: 30
+
+      - name: نشر إصدار برابط تنزيل مباشر
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: سوق المواشي 1.0.${{ github.run_number }}
+          make_latest: true
+          files: souq-mawashi.apk
+          body: |
+            نسخة تجريبية من تطبيق سوق المواشي لأجهزة أندرويد.
+
+            للتثبيت: نزّل ملف souq-mawashi.apk على هاتف أندرويد وافتحه،
+            ثم اسمح بالتثبيت من هذا المصدر عند الطلب.
