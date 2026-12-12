@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1062984132942",
+    "project_id": "souq-mawashi-59f22",
+    "storage_bucket": "souq-mawashi-59f22.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1062984132942:android:c57841883ecd920bfd161f",
+        "android_client_info": {
+          "package_name": "com.souqmawashi.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBJH74MVbS5r2L_4kBpbObd67d_t-gu9YY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
