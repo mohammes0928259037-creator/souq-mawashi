@@ -1,0 +1,37 @@
+rules_version = '2';
+// قواعد حماية قاعدة البيانات: الكل يقرأ الإعلانات، والبائع وحده يعدّل أو يحذف إعلاناته.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function validListing(d) {
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && d.description is string && d.description.size() <= 3000
+        && d.price is number && d.price >= 0
+        && d.quantity is int && d.quantity > 0
+        && d.images is list && d.images.size() <= 6
+        && d.sellerPhone is string && d.sellerPhone.size() == 10
+        && d.city is string;
+    }
+
+    match /listings/{listingId} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.sellerId == request.auth.uid
+        && validListing(request.resource.data);
+      allow update: if request.auth != null
+        && resource.data.sellerId == request.auth.uid
+        && request.resource.data.sellerId == request.auth.uid
+        && validListing(request.resource.data);
+      allow delete: if request.auth != null
+        && resource.data.sellerId == request.auth.uid;
+    }
+
+    // البلاغات: المستخدم المسجّل يرسل بلاغاً فقط، ولا يقرأها إلا صاحب التطبيق من لوحة Firebase.
+    match /reports/{reportId} {
+      allow create: if request.auth != null
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() <= 200;
+    }
+  }
+}

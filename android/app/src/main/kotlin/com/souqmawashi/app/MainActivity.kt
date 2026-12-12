@@ -1,4 +1,4 @@
-package com.mawashi.mawashi
+package com.souqmawashi.app
 
 import io.flutter.embedding.android.FlutterActivity
 

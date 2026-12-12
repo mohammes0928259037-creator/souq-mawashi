@@ -8,6 +8,15 @@ import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/listing_image.dart';
 import 'add_listing_screen.dart';
+import 'login_screen.dart';
+
+const _reportReasons = [
+  'إعلان وهمي أو احتيال',
+  'معلومات أو سعر مضلل',
+  'محتوى أو صور غير لائقة',
+  'ليس إعلان ماشية',
+  'سبب آخر',
+];
 
 class ListingDetailsScreen extends StatefulWidget {
   const ListingDetailsScreen({super.key, required this.listingId});
@@ -69,9 +78,50 @@ class _ListingDetailsScreenState extends State<ListingDetailsScreen> {
     final state = context.read<AppState>();
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    await state.deleteListing(l.id);
-    navigator.pop();
-    messenger.showSnackBar(const SnackBar(content: Text('تم حذف الإعلان')));
+    try {
+      await state.deleteListing(l.id);
+      navigator.pop();
+      messenger.showSnackBar(const SnackBar(content: Text('تم حذف الإعلان')));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('تعذّر حذف الإعلان، تأكد من اتصالك بالإنترنت')));
+    }
+  }
+
+  Future<void> _report(Listing l) async {
+    if (!await ensureLoggedIn(context) || !mounted) return;
+    final reason = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text('لماذا تبلّغ عن هذا الإعلان؟',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ),
+            for (final r in _reportReasons)
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: Text(r),
+                onTap: () => Navigator.pop(ctx, r),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (reason == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await context.read<AppState>().reportListing(l.id, reason);
+      messenger.showSnackBar(const SnackBar(
+          content: Text('شكراً، وصلنا بلاغك وسنراجع الإعلان')));
+    } catch (_) {
+      messenger.showSnackBar(
+          const SnackBar(content: Text('تعذّر إرسال البلاغ، حاول لاحقاً')));
+    }
   }
 
   @override
@@ -129,6 +179,21 @@ class _ListingDetailsScreenState extends State<ListingDetailsScreen> {
                       child: ListTile(
                         leading: Icon(Icons.delete_outline, color: Colors.red),
                         title: Text('حذف', style: TextStyle(color: Colors.red)),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                PopupMenuButton<String>(
+                  onSelected: (v) {
+                    if (v == 'report') _report(l);
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'report',
+                      child: ListTile(
+                        leading: Icon(Icons.flag_outlined),
+                        title: Text('إبلاغ عن الإعلان'),
                       ),
                     ),
                   ],

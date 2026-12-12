@@ -1,0 +1,13 @@
+rules_version = '2';
+// قواعد حماية الصور: الكل يشاهد، والبائع وحده يرفع أو يحذف صور إعلاناته (صور فقط، أقل من 5 ميغابايت).
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /listings/{uid}/{listingId}/{fileName} {
+      allow read: if true;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+  }
+}

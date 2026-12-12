@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,6 +7,7 @@ import '../state/app_state.dart';
 import '../utils/digits_formatter.dart';
 import '../utils/image_store.dart';
 import '../widgets/city_picker.dart';
+import '../widgets/listing_image.dart';
 import 'login_screen.dart';
 
 const int maxImages = 6;
@@ -153,7 +152,7 @@ class _AddListingScreenState extends State<AddListingScreen> {
     setState(() => _saving = true);
     final e = widget.editing;
     final listing = Listing(
-      id: e?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+      id: e?.id ?? '${user.id}_${DateTime.now().microsecondsSinceEpoch}',
       title: _title.text.trim(),
       category: _category,
       breed: _breed.text.trim(),
@@ -174,7 +173,15 @@ class _AddListingScreenState extends State<AddListingScreen> {
 
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    await state.saveListing(listing);
+    try {
+      await state.saveListing(listing);
+    } catch (_) {
+      if (mounted) setState(() => _saving = false);
+      messenger.showSnackBar(const SnackBar(
+        content: Text('تعذّر حفظ الإعلان، تأكد من اتصالك بالإنترنت وحاول مجدداً'),
+      ));
+      return;
+    }
     navigator.pop();
     messenger.showSnackBar(SnackBar(
       content: Text(_isEdit ? 'تم حفظ التعديلات' : 'تم نشر إعلانك بنجاح 🎉'),
@@ -446,11 +453,9 @@ class _PhotoThumb extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.file(
-                File(path),
-                fit: BoxFit.cover,
-                errorBuilder: (ctx, err, st) =>
-                    const ColoredBox(color: Colors.black12),
+              listingPhoto(
+                path,
+                error: const ColoredBox(color: Colors.black12),
               ),
               PositionedDirectional(
                 top: 4,

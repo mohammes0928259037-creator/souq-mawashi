@@ -99,7 +99,7 @@ class Listing {
   final String city;
   final String description;
 
-  /// مسارات الصور المحفوظة على الجهاز
+  /// روابط الصور على الخادم، أو مسارات على الجهاز قبل الرفع
   final List<String> images;
   final String sellerId;
   final String sellerName;
@@ -111,6 +111,26 @@ class Listing {
 
   double get totalPrice =>
       priceType == PriceType.perHead ? price * quantity : price;
+
+  Listing copyWith({List<String>? images}) => Listing(
+        id: id,
+        title: title,
+        category: category,
+        breed: breed,
+        gender: gender,
+        ageMonths: ageMonths,
+        quantity: quantity,
+        price: price,
+        priceType: priceType,
+        city: city,
+        description: description,
+        images: images ?? this.images,
+        sellerId: sellerId,
+        sellerName: sellerName,
+        sellerPhone: sellerPhone,
+        hasWhatsApp: hasWhatsApp,
+        createdAt: createdAt,
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -129,7 +149,7 @@ class Listing {
         'sellerName': sellerName,
         'sellerPhone': sellerPhone,
         'hasWhatsApp': hasWhatsApp,
-        'createdAt': createdAt.toIso8601String(),
+        'createdAt': createdAt.toUtc().toIso8601String(),
       };
 
   factory Listing.fromJson(Map<String, dynamic> j) => Listing(
@@ -149,6 +169,6 @@ class Listing {
         sellerName: j['sellerName'] as String,
         sellerPhone: j['sellerPhone'] as String,
         hasWhatsApp: (j['hasWhatsApp'] as bool?) ?? true,
-        createdAt: DateTime.parse(j['createdAt'] as String),
+        createdAt: DateTime.parse(j['createdAt'] as String).toLocal(),
       );
 }

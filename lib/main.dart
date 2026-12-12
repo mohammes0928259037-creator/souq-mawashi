@@ -1,20 +1,23 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'data/auth_service.dart';
 import 'data/listing_repository.dart';
 import 'screens/home_shell.dart';
 import 'state/app_state.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   final prefs = await SharedPreferences.getInstance();
   final state = AppState(
-    repository: LocalListingRepository(prefs),
+    repository: FirestoreListingRepository(),
+    auth: AuthService(),
     prefs: prefs,
-  );
-  await state.init();
+  )..init();
   runApp(
     ChangeNotifierProvider<AppState>.value(
       value: state,

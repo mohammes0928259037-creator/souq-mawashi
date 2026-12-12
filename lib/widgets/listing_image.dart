@@ -21,6 +21,28 @@ Color categoryColor(AnimalCategory c) {
   }
 }
 
+/// صورة من رابط على الخادم أو ملف على الجهاز (قبل الرفع).
+Widget listingPhoto(String path, {required Widget error, Widget? loading}) {
+  if (path.startsWith('http')) {
+    return Image.network(
+      path,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      loadingBuilder: (ctx, child, progress) =>
+          progress == null ? child : (loading ?? child),
+      errorBuilder: (ctx, err, st) => error,
+    );
+  }
+  return Image.file(
+    File(path),
+    fit: BoxFit.cover,
+    width: double.infinity,
+    height: double.infinity,
+    errorBuilder: (ctx, err, st) => error,
+  );
+}
+
 /// صورة الإعلان، أو رمز تعبيري للنوع إن لم تكن هناك صورة.
 class ListingImage extends StatelessWidget {
   const ListingImage({
@@ -37,12 +59,10 @@ class ListingImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (index < listing.images.length) {
-      return Image.file(
-        File(listing.images[index]),
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: double.infinity,
-        errorBuilder: (ctx, err, st) => _placeholder(),
+      return listingPhoto(
+        listing.images[index],
+        error: _placeholder(),
+        loading: _placeholder(),
       );
     }
     return _placeholder();

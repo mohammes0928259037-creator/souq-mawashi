@@ -1,8 +1,9 @@
-import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/auth_service.dart';
 import '../data/listing_repository.dart';
 import '../models/app_user.dart';
 import '../models/listing.dart';
@@ -12,37 +13,74 @@ import 'listing_filter.dart';
 class AppState extends ChangeNotifier {
   AppState({
     required ListingRepository repository,
+    required AuthService auth,
     required SharedPreferences prefs,
   })  : _repo = repository,
+        _auth = auth,
         _prefs = prefs;
 
   final ListingRepository _repo;
+  final AuthService _auth;
   final SharedPreferences _prefs;
 
-  static const _userKey = 'current_user_v1';
   static const _favKey = 'favorites_v1';
 
   List<Listing> _listings = [];
   AppUser? _user;
   Set<String> _favorites = {};
+  bool _loading = true;
+  String? _loadError;
+
+  StreamSubscription<List<Listing>>? _listingsSub;
+  StreamSubscription<AppUser?>? _userSub;
 
   AppUser? get user => _user;
   bool get isLoggedIn => _user != null;
+  bool get loading => _loading;
+  String? get loadError => _loadError;
   List<Listing> get listings => List.unmodifiable(_listings);
+  AuthService get auth => _auth;
 
-  Future<void> init() async {
-    final raw = _prefs.getString(_userKey);
-    if (raw != null) {
-      _user = AppUser.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    }
+  void init() {
     _favorites = (_prefs.getStringList(_favKey) ?? const []).toSet();
-    await refresh();
+    _user = _auth.currentUser;
+    _userSub = _auth.watchUser().listen((u) {
+      _user = u;
+      notifyListeners();
+    });
+    _listenListings();
   }
 
+  void _listenListings() {
+    _listingsSub?.cancel();
+    _loading = _listings.isEmpty;
+    _loadError = null;
+    _listingsSub = _repo.watchAll().listen(
+      (items) {
+        _listings = items;
+        _loading = false;
+        _loadError = null;
+        notifyListeners();
+      },
+      onError: (Object e) {
+        _loading = false;
+        _loadError = 'تعذّر تحميل الإعلانات. تأكد من اتصالك بالإنترنت.';
+        notifyListeners();
+      },
+    );
+  }
+
+  /// إعادة الاتصال يدوياً (السحب للتحديث أو زر المحاولة مجدداً).
   Future<void> refresh() async {
-    _listings = await _repo.fetchAll();
-    _listings.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    if (_loadError != null) _listenListings();
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _listingsSub?.cancel();
+    _userSub?.cancel();
+    super.dispose();
   }
 
   Listing? byId(String id) {
@@ -65,7 +103,7 @@ class AppState extends ChangeNotifier {
     return result;
   }
 
-  // ---------- المفضلة ----------
+  // ---------- المفضلة (محفوظة على الجهاز) ----------
 
   bool isFavorite(String id) => _favorites.contains(id);
 
@@ -80,16 +118,21 @@ class AppState extends ChangeNotifier {
 
   // ---------- الحساب ----------
 
-  Future<void> login({required String name, required String phone}) async {
-    _user = AppUser(id: phone, name: name.trim(), phone: phone);
-    await _prefs.setString(_userKey, jsonEncode(_user!.toJson()));
+  /// يُستدعى بعد نجاح التحقق برسالة SMS لحفظ اسم المستخدم.
+  Future<void> completeLogin(String name) async {
+    await _auth.setName(name);
+    _user = _auth.currentUser;
     notifyListeners();
   }
 
-  Future<void> logout() async {
-    _user = null;
-    await _prefs.remove(_userKey);
-    notifyListeners();
+  Future<void> logout() => _auth.signOut();
+
+  /// يحذف كل إعلانات المستخدم ثم حسابه نهائياً.
+  Future<void> deleteAccount() async {
+    for (final l in myListings) {
+      await _repo.delete(l);
+    }
+    await _auth.deleteAccount();
   }
 
   // ---------- الإعلانات ----------
@@ -104,25 +147,25 @@ class AppState extends ChangeNotifier {
 
   Future<void> saveListing(Listing listing) async {
     final old = byId(listing.id);
-    if (old == null) {
-      await _repo.add(listing);
-    } else {
-      await _repo.update(listing);
-      // حذف الصور التي أزالها البائع أثناء التعديل
-      await ImageStore.deleteFiles(
-        old.images.where((p) => !listing.images.contains(p)),
-      );
-    }
-    await refresh();
+    await _repo.save(listing, previous: old);
+    // الصور المؤقتة على الجهاز لم تعد لازمة بعد رفعها
+    await ImageStore.deleteFiles(
+      listing.images.where((p) => !FirestoreListingRepository.isRemote(p)),
+    );
   }
 
   Future<void> deleteListing(String id) async {
     final old = byId(id);
-    await _repo.delete(id);
-    if (old != null) await ImageStore.deleteFiles(old.images);
+    if (old == null) return;
+    await _repo.delete(old);
     if (_favorites.remove(id)) {
       await _prefs.setStringList(_favKey, _favorites.toList());
     }
-    await refresh();
   }
+
+  Future<void> reportListing(String listingId, String reason) => _repo.report(
+        listingId: listingId,
+        reason: reason,
+        reporterId: _user?.id ?? 'anonymous',
+      );
 }

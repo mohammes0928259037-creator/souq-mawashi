@@ -34,11 +34,34 @@ jobs:
       - name: الاختبارات
         run: flutter test
 
+      # مفتاح التوقيع الثابت من أسرار المستودع (KEYSTORE_BASE64 و KEYSTORE_PASSWORD)
+      - name: تجهيز مفتاح التوقيع
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::لا يوجد مفتاح توقيع في الأسرار، سيُستخدم مفتاح مؤقت"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/upload-keystore.p12
+          {
+            echo "storeFile=upload-keystore.p12"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=upload"
+          } > android/key.properties
+
       - name: بناء APK
         run: flutter build apk --release --build-number=${{ github.run_number }}
 
-      - name: تسمية الملف
-        run: cp build/app/outputs/flutter-apk/app-release.apk souq-mawashi.apk
+      - name: بناء ملف Google Play (AAB)
+        run: flutter build appbundle --release --build-number=${{ github.run_number }}
+
+      - name: تسمية الملفات
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk souq-mawashi.apk
+          cp build/app/outputs/bundle/release/app-release.aab souq-mawashi.aab
 
       - name: رفع ملف APK
         uses: actions/upload-artifact@v4
@@ -46,6 +69,13 @@ jobs:
           name: souq-mawashi-apk
           path: souq-mawashi.apk
           retention-days: 30
+
+      - name: رفع ملف Google Play
+        uses: actions/upload-artifact@v4
+        with:
+          name: souq-mawashi-aab
+          path: souq-mawashi.aab
+          retention-days: 90
 
       - name: نشر إصدار برابط تنزيل مباشر
         uses: softprops/action-gh-release@v2

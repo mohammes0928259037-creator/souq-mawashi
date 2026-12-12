@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/auth_service.dart';
 import '../state/app_state.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/listing_card.dart';
@@ -30,6 +31,41 @@ class AccountScreen extends StatelessWidget {
       ),
     );
     if (ok == true) await state.logout();
+  }
+
+  Future<void> _deleteAccount(BuildContext context) async {
+    final state = context.read<AppState>();
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف الحساب نهائياً؟'),
+        content: const Text(
+            'سيتم حذف حسابك وجميع إعلاناتك وصورها نهائياً، ولا يمكن التراجع.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف نهائي'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await state.deleteAccount();
+      messenger.showSnackBar(
+          const SnackBar(content: Text('تم حذف حسابك وإعلاناتك')));
+    } on AuthFailure catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('تعذّر حذف الحساب، تأكد من اتصالك بالإنترنت')));
+    }
   }
 
   @override
@@ -141,6 +177,16 @@ class AccountScreen extends StatelessWidget {
             )
           else
             for (final l in mine) ListingCard(listing: l),
+          const SizedBox(height: 24),
+          const Divider(),
+          ListTile(
+            leading:
+                const Icon(Icons.delete_forever_outlined, color: Colors.red),
+            title: const Text('حذف الحساب',
+                style: TextStyle(color: Colors.red)),
+            subtitle: const Text('حذف حسابك وجميع إعلاناتك نهائياً'),
+            onTap: () => _deleteAccount(context),
+          ),
         ],
       ),
     );

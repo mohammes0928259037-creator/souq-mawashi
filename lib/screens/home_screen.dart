@@ -144,7 +144,34 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-            if (results.isEmpty)
+            if (state.loading)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (state.loadError != null && state.listings.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  icon: Icons.wifi_off,
+                  title: state.loadError!,
+                  subtitle: 'اسحب للأسفل أو اضغط للمحاولة مجدداً',
+                  action: FilledButton(
+                    onPressed: state.refresh,
+                    child: const Text('حاول مجدداً'),
+                  ),
+                ),
+              )
+            else if (state.listings.isEmpty)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  icon: Icons.storefront_outlined,
+                  title: 'لا توجد إعلانات بعد',
+                  subtitle: 'كن أول من يعرض ماشيته للبيع!',
+                ),
+              )
+            else if (results.isEmpty)
               const SliverFillRemaining(
                 hasScrollBody: false,
                 child: EmptyState(
